@@ -1,0 +1,27 @@
+name: OMAR SEO Feed RC2 isolated review
+on:
+  push:
+    branches: [review/omar-seo-feed-rc2-20261221]
+permissions:
+  contents: read
+jobs:
+  offline-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Existing and RC2 regression (offline, SQLite memory only)
+        run: node --test tests/*.test.mjs
+      - name: Install pinned Playwright for browser tests
+        run: |
+          npm install --prefix "$RUNNER_TEMP/omar-browser" --no-save --ignore-scripts playwright@1.57.0
+          "$RUNNER_TEMP/omar-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Desktop and mobile viewport smoke tests (local mocked APIs only)
+        env:
+          NODE_PATH: ${{ runner.temp }}/omar-browser/node_modules
+        run: node tests/catalog-seo.browser.mjs
