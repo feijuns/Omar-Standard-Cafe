@@ -62,5 +62,19 @@
   function validPending(value) {
     return Boolean(value && /^[a-f0-9]{64}$/.test(value.fingerprint || '') && /^[a-f0-9-]{36}$/.test(value.key || ''));
   }
-  root.OmarCatalogClient = {prepareSnapshot,reconcileCart,legacyPayload,validPending};
+  // A feed/share URL identifies a product AND its exact spec using stable IDs.
+  // Never replace an unavailable or unknown requested spec with another price.
+  function resolveProductLink(search, available, variantList) {
+    const params = new URLSearchParams(search);
+    const productId = params.get('coffee');
+    if (!productId) return null;
+    const product = available.find(p => p.id === productId);
+    if (!product) return {status:'unavailable',productId};
+    const variantId = params.get('variant');
+    if (variantId === null) return {status:'product',productId};
+    const variant = variantList(product).find(v => v.id === variantId);
+    if (!variant) return {status:'invalid-variant',productId};
+    return {status:variant.soldOut?'sold-out':'variant',productId,variantId:variant.id};
+  }
+  root.OmarCatalogClient = {prepareSnapshot,reconcileCart,legacyPayload,validPending,resolveProductLink};
 })(globalThis);

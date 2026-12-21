@@ -3,7 +3,51 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Omar Standard Cafe 咖啡豆訂購</title>
+  <title>Omar Standard Cafe｜桃園楊梅自家烘焙・精品咖啡豆與濾掛訂購</title>
+  <meta name="description" content="Omar Standard Cafe 是桃園楊梅的自家烘焙精品咖啡工作室。用杯測選豆，以烘焙呈現風味，提供單品咖啡豆、義式配方與濾掛咖啡線上訂購；可選宅配或超商取貨。" />
+  <link rel="canonical" href="https://omar-standard-cafe.pages.dev/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="zh_TW" />
+  <meta property="og:site_name" content="Omar Standard Cafe" />
+  <meta property="og:title" content="Omar Standard Cafe｜桃園楊梅自家烘焙精品咖啡" />
+  <meta property="og:description" content="用杯測選豆，用烘焙校正風味。探索單品咖啡豆、義式配方及濾掛咖啡，找到適合自己的味道。" />
+  <meta property="og:url" content="https://omar-standard-cafe.pages.dev/" />
+  <meta property="og:image" content="https://omar-standard-cafe.pages.dev/assets/logo-main-transparent.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="3718" />
+  <meta property="og:image:height" content="363" />
+  <meta property="og:image:alt" content="Omar Standard Cafe 品牌標誌" />
+  <script type="application/ld+json" id="omar-business-jsonld">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CafeOrCoffeeShop",
+        "@id": "https://omar-standard-cafe.pages.dev/#business",
+        "name": "Omar Standard Cafe",
+        "url": "https://omar-standard-cafe.pages.dev/",
+        "logo": "https://omar-standard-cafe.pages.dev/assets/logo-main-transparent.png",
+        "description": "桃園楊梅自家烘焙精品咖啡工作室，提供精品咖啡豆、義式配方及濾掛咖啡線上訂購。",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "中山北路1段390巷45弄2號",
+          "addressLocality": "楊梅區",
+          "addressRegion": "桃園市",
+          "addressCountry": "TW"
+        },
+        "sameAs": ["https://www.facebook.com/omarstandardcafe"]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://omar-standard-cafe.pages.dev/#website",
+        "url": "https://omar-standard-cafe.pages.dev/",
+        "name": "Omar Standard Cafe",
+        "inLanguage": "zh-Hant",
+        "publisher": {"@id": "https://omar-standard-cafe.pages.dev/#business"}
+      }
+    ]
+  }
+  </script>
   <style>
 @font-face {
   font-family: "Gotham OSC";
@@ -1826,7 +1870,8 @@ th {
 <script src="/assets/delivery-editor.js"></script>
 <script src="/assets/taiwan-address.js"></script>
 <script src="/assets/coffee-catalog.js"></script>
-<script src="/assets/catalog-client.js"></script>
+<script src="/assets/catalog-client.js?v=20261221-rc2"></script>
+<script src="/assets/catalog-seo.js"></script>
 <script>
 
 const categories = ["全部", "日曬 & 蜜處理", "水洗 & 濕剝法", "獨家配方", "綜合濾掛"];
@@ -2331,7 +2376,7 @@ function updateProductSheetControls() {
     : "請先選擇規格";
 }
 
-function openProductSheet(productId, mode, trigger) {
+function openProductSheet(productId, mode, trigger, requestedVariantId) {
   if (!window.matchMedia("(max-width: 767px)").matches) return;
   const product = allProducts.find(function(item) { return item.id === productId; });
   if (!product) return;
@@ -2342,10 +2387,15 @@ function openProductSheet(productId, mode, trigger) {
     return;
   }
 
+  const requestedVariant = requestedVariantId == null ? null : variants.find(v => v.id === requestedVariantId);
+  if (requestedVariantId != null && !requestedVariant) {
+    showToast("此商品規格已變更，請重新選擇");
+    return;
+  }
   productSheetState = {
     productId: product.id,
     mode: mode === "detail" ? "detail" : "quick-buy",
-    variantId: available[0].id,
+    variantId: requestedVariant ? requestedVariant.id : available[0].id,
     quantity: 1,
     note: "",
     trigger: trigger || document.activeElement,
@@ -2379,8 +2429,8 @@ function openProductSheet(productId, mode, trigger) {
 
   byId("sheetNote").value = "";
   byId("sheetNoteCount").textContent = "0 / 200";
-  byId("sheetError").hidden = true;
-  byId("sheetError").textContent = "";
+  byId("sheetError").hidden = !requestedVariant?.soldOut;
+  byId("sheetError").textContent = requestedVariant?.soldOut ? "連結的規格目前售完，請另選規格。" : "";
   byId("productSheetScroll").scrollTop = 0;
   updateProductSheetControls();
 
@@ -2465,6 +2515,7 @@ document.addEventListener("click", function(event) {
 
   const add = event.target.closest("[data-add]");
   if (add) {
+    document.querySelectorAll('.variant-grid button.active').forEach(button => button.classList.remove('active'));
     addToCart(add.dataset.add, add.dataset.variant);
     flashAddedButton(add);
   }
@@ -2790,7 +2841,8 @@ function refreshCatalog() {
   catalogRefreshPromise = (async () => {
     const response = await fetch('/api/products', {cache:'no-store'});
     if (!response.ok) throw new Error('catalog unavailable');
-    const snapshot = OmarCatalogClient.prepareSnapshot(await response.json(), catalogProducts, assortedProducts, variantList);
+    const payload = await response.json();
+    const snapshot = OmarCatalogClient.prepareSnapshot(payload, catalogProducts, assortedProducts, variantList);
     const changedRevision = snapshot.revision !== catalogRevision;
     const next = OmarCatalogClient.reconcileCart(cart, snapshot.available, variantList);
     // A lost response may hide an already accepted order. Preserve the old
@@ -2809,20 +2861,41 @@ function refreshCatalog() {
     catalogReady = true;
     renderProducts();
     renderCart();
+    // SEO must never interrupt shopping; use the same validated catalog payload.
+    try { window.OmarCatalogSeo?.updateDocument(document, payload); }
+    catch { document.getElementById('omar-catalog-jsonld')?.remove(); }
     if (deepLinkPending) {
       deepLinkPending = false;
-      const requestedCoffee = new URLSearchParams(location.search).get('coffee');
-      const coffeeCard = document.getElementById('coffee-' + requestedCoffee);
-      if (coffeeCard) {
-        coffeeCard.focus();
-        coffeeCard.scrollIntoView({block:'center'});
-        openProductSheet(requestedCoffee,'quick-buy',coffeeCard);
+      // A stale cached helper or navigation failure must never block the catalog.
+      try {
+        const link = OmarCatalogClient.resolveProductLink(location.search, allProducts, variantList);
+        if (link?.status === 'unavailable') showToast('此商品目前未上架');
+        else if (link) {
+          const coffeeCard = document.getElementById('coffee-' + link.productId);
+          if (coffeeCard) {
+            coffeeCard.focus({preventScroll:true});
+            coffeeCard.scrollIntoView({block:'center'});
+            if (link.status === 'invalid-variant') showToast('此商品規格已變更，請重新選擇');
+            else if (window.matchMedia("(max-width: 767px)").matches) {
+              openProductSheet(link.productId,'quick-buy',coffeeCard,link.variantId);
+            } else if (link.variantId) {
+              const button = [...coffeeCard.querySelectorAll('[data-variant]')].find(v => v.dataset.variant === link.variantId);
+              if (button && !button.disabled && link.status === 'variant') {
+                button.classList.add('active');
+                button.focus({preventScroll:true});
+              } else if (link.status === 'sold-out') showToast('此商品規格目前售完');
+            }
+          }
+        }
+      } catch {
+        if (new URLSearchParams(location.search).has('coffee')) showToast('請重新整理後確認連結規格');
       }
     }
     return true;
   })().catch(() => {
     catalogReady = false;
     catalogRevision = null;
+    document.getElementById('omar-catalog-jsonld')?.remove();
     allProducts.splice(0,allProducts.length);
     if (!byId('productSheetLayer').hidden) closeProductSheet();
     renderProducts();
